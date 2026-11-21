@@ -4,6 +4,13 @@ This is complete rewrite of kitsrus_pic_programmer into Python 3 + bunch of fixe
 
 [![Tox tests](https://github.com/Salamek/picpro/actions/workflows/python-test.yml/badge.svg)](https://github.com/Salamek/picpro/actions/workflows/python-test.yml)
 
+## Desktop GUI
+
+**[PicPro GUI](https://github.com/Salamek/picpro-gui)** is a Qt desktop app for
+programming and reading PIC microcontrollers with PicPro. It supports saved
+projects and is available as the separate `picpro-gui` package on PyPI, Debian,
+and Arch Linux. [Install PicPro GUI](https://github.com/Salamek/picpro-gui#installation).
+
 ## Supported kitsrus programmers
 
 * K128
@@ -66,11 +73,6 @@ You can also run picpro with [pkgx](https://github.com/pkgxdev/pkgx) without ins
 ```bash
 pkgx picpro
 ```
-
-## Desktop GUI
-
-The desktop interface is distributed separately as `picpro-gui` [picpro-gui](https://github.com/Salamek/picpro-gui).
-It uses the PicPro application API described below.
 
 ## Application API
 
