@@ -22,6 +22,10 @@ icsp_only: false
 chip_id: 0x2080
 fuses_blank:
   0: 0x3fff
+# Read back from the chip, never written: the K150 firmware cannot write them.
+readonly_config:
+  1: CONFIG2 (0x2008)
+  2: Calibration (0x2009)
 fuses:
   Oscillator:
     LP: {0: 0x3ff8}

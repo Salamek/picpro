@@ -31,6 +31,9 @@ class ChipInfoEntry:
     icsp_only: bool
     chip_id: int
     fuses: dict
+    # Configuration words that are read back but never written, as {index in the
+    # programmer's fuse list: label}. Not part of the legacy CID format.
+    readonly_config: dict[int, str] = dataclasses.field(default_factory=dict)
 
     _core_type_dict: ClassVar[dict[str, int]] = {
         'bit16_a': 1,
@@ -134,6 +137,7 @@ class ChipInfoEntry:
             icsp_only=require('icsp_only', bool),
             chip_id=require('chip_id', int),
             fuses=require('fuses', dict),
+            readonly_config={int(index): str(label) for index, label in (data.get('readonly_config') or {}).items()},
         )
 
     @functools.cached_property

@@ -68,6 +68,11 @@ def _print_chip_config(chip_config: ChipConfig, chip_info_entry: ChipInfoEntry) 
     typer.echo('Fuses:')
     for name, value in chip_info_entry.decode_fuse_data(chip_config.fuses).items():
         typer.echo(f'    {name} = {value}')
+    if chip_info_entry.readonly_config:
+        typer.echo('Read-only configuration (not programmed by PicPro):')
+        for index, label in sorted(chip_info_entry.readonly_config.items()):
+            if index < len(chip_config.fuses):
+                typer.echo(f'    {label} = {chip_config.fuses[index]:#06x}')
 
 
 
