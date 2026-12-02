@@ -3233,6 +3233,36 @@ LIST7 FUSE1 "DEBUG" "Disabled"=3FFF "Enabled"=37FF
 LIST8 FUSE1 "Oscillator" "RC"=3FFF "HS"=3FFE "XT"=3FFD "LP"=3FFC
 LIST9 FUSE1 "Code Protect" "Disabled"=3FFF "Enabled"=1FFF
 
+CHIPname=16F887
+INCLUDE=Y
+KITSRUS.COM=40pin
+EraseMode=2
+FlashChip=Y
+PowerSequence=VccVpp1
+ProgramDelay=50
+ProgramFlag2=1
+PanelSizing=7
+CoreType=bit14_B
+ROMsize=002000
+EEPROMsize=00000100
+FUSEblank=3FFF
+CPwarn=N
+CALword=N
+BandGap=N
+ICSPonly=N
+ChipID=2080
+LIST1 FUSE1 "Oscillator" "RC"=3FFF "RCIO"=3FFE "INTOSC"=3FFD "INTOSCIO"=3FFC "EC"=3FFB "HS"=3FFA "XT"=3FF9 "LP"=3FF8
+LIST2 FUSE1 "WDT" "Enabled"=3FFF "Disabled"=3FF7
+LIST3 FUSE1 "PWRTE" "Disabled"=3FFF "Enabled"=3FEF
+LIST4 FUSE1 "MCLRE" "Enabled"=3FFF "Disabled"=3FDF
+LIST5 FUSE1 "Code Protect" "Disabled"=3FFF "Enabled"=3FBF
+LIST6 FUSE1 "CPD" "Disabled"=3FFF "Enabled"=3F7F
+LIST7 FUSE1 "BOREN" "Disabled"=3CFF "Software Controlled"=3DFF "Disabled in Sleep"=3EFF "Enabled"=3FFF
+LIST8 FUSE1 "IESO" "Enabled"=3FFF "Disabled"=3BFF
+LIST9 FUSE1 "FCMEN" "Enabled"=3FFF "Disabled"=37FF
+LIST10 FUSE1 "LVP" "Enabled"=3FFF "Disabled"=2FFF
+LIST11 FUSE1 "DEBUG" "Disabled"=3FFF "Enabled"=1FFF
+
 CHIPname=16F913
 INCLUDE=Y
 KITSRUS.COM=28Npin
