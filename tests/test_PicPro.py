@@ -9,7 +9,7 @@ from intelhex import IntelHex
 
 from picpro.ChipDataReader import ChipDataReader
 from picpro.ChipInfoEntry import ChipInfoEntry
-from picpro.exceptions import InvalidPicIdError
+from picpro.exceptions import InvalidPicIdError, UnwritableConfigError
 from picpro.PicPro import (
     ChipConfigEvent,
     MemoryType,
@@ -377,3 +377,30 @@ def test_backup_round_trips_device_regions(service_fixture: ServiceFixture, yaml
     fixture.interface.__exit__.assert_called_once()
     if not eeprom:
         fixture.interface.read_eeprom.assert_not_called()
+
+
+def _image_with_config_word(path: Path, byte_address: int, word: int) -> Path:
+    hex_data = IntelHex()
+    hex_data.frombytes(b'\x83\x12')
+    hex_data[byte_address] = word & 0xff
+    hex_data[byte_address + 1] = word >> 8
+    hex_data.write_hex_file(str(path))
+    return path
+
+
+def test_program_rejects_unwritable_config_word_before_erasing(service_fixture: ServiceFixture, tmp_path: Path) -> None:
+    f = service_fixture
+    image = _image_with_config_word(tmp_path / 'config2.hex', 0x4010, 0x3eff)  # CONFIG2 = 0x3eff
+    with pytest.raises(UnwritableConfigError, match='0x2008 = 0x3eff') as error:
+        f.service.program(f.target, image)
+    assert 'was not erased' in str(error.value)
+    f.factory.assert_not_called()
+    f.interface.erase_chip.assert_not_called()
+    f.interface.program_rom.assert_not_called()
+
+
+def test_program_accepts_erased_value_in_unwritable_config_word(service_fixture: ServiceFixture, tmp_path: Path) -> None:
+    f = service_fixture
+    image = _image_with_config_word(tmp_path / 'config2_default.hex', 0x4010, 0x3fff)
+    assert f.service.program(f.target, image).success
+    f.interface.erase_chip.assert_called_once()

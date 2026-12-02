@@ -242,6 +242,29 @@ class FlashData:
         if self.fuses:
             self.chip_info.encode_fuse_data(self.fuses)
 
+    def unwritable_config_words(self) -> dict[int, int]:
+        """Return configuration words in the HEX that PicPro cannot program.
+
+        Midrange chips are programmed with the fuse words listed in the chip
+        definition only. Any further configuration word (for example CONFIG2
+        at 0x2008 on the PIC16F887) is not written by the programmer firmware
+        and stays in its erased state, 0x3FFF. Maps the word address to the
+        value requested by the HEX, only when it differs from the erased value.
+        """
+        if self.chip_info.core_bits != 14:
+            return {}
+        first = self._memory_mapping.fuse_start + 2 * len(self.chip_info.fuse_blank)
+        words: dict[int, int] = {}
+        for address in range(first, self._memory_mapping.eeprom.start, 2):
+            low = self.hex_file._buf.get(address)  # noqa: SLF001
+            high = self.hex_file._buf.get(address + 1)  # noqa: SLF001
+            if low is None and high is None:
+                continue
+            word = (low if low is not None else 0xff) | ((high if high is not None else 0x3f) << 8)
+            if word & 0x3fff != 0x3fff:
+                words[address // 2] = word & 0x3fff
+        return words
+
     def set_calibration_word(self, calibration_word: bytes | None = None) -> None:
         if not self.chip_info.cal_word:
             msg = 'This chip does not have calibration in ROM data'

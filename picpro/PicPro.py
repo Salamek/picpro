@@ -18,7 +18,7 @@ from yaml import ScalarNode
 from picpro.ChipDataReader import ChipDataReader
 from picpro.ChipInfoEntry import ChipInfoEntry
 from picpro.ChipInfoReader import ChipInfoReader
-from picpro.exceptions import ICSPRequiredError, UnsupportedChipError
+from picpro.exceptions import ICSPRequiredError, UnsupportedChipError, UnwritableConfigError
 from picpro.FlashData import FlashData
 from picpro.protocol.auto import open_connection
 from picpro.protocol.ChipConfig import ChipConfig
@@ -251,6 +251,16 @@ class PicPro:
                 should_cancel: CancellationCheck | None = None) -> VerificationResult:
         self._check_cancel(should_cancel)
         data = self.inspect_hex(target.chip_name, hex_file, pic_id=pic_id, fuses=fuses)
+        unwritable = data.unwritable_config_words()
+        if unwritable:
+            requested = ', '.join(f'{address:#06x} = {value:#06x}' for address, value in unwritable.items())
+            msg = (
+                f'The HEX file requests configuration words that PicPro cannot write to {data.chip_info.chip_name} ({requested}). '
+                'The programmer firmware only writes the configuration words listed in the chip definition, '
+                'so these words would stay at 0x3fff after programming. The chip was not erased. '
+                'Change the CONFIG2 settings in the firmware to their default (all bits set), or program the chip with another tool.'
+            )
+            raise UnwritableConfigError(msg)
         id_data = data.id_data
         with self._interface(target, data.chip_info, should_cancel) as interface:
             config = self._config(interface, data.chip_info, should_cancel)
