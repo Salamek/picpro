@@ -18,7 +18,7 @@ from yaml import ScalarNode
 from picpro.ChipDataReader import ChipDataReader
 from picpro.ChipInfoEntry import ChipInfoEntry
 from picpro.ChipInfoReader import ChipInfoReader
-from picpro.exceptions import ICSPRequiredError, UnsupportedChipError
+from picpro.exceptions import ICSPRequiredError, UnsupportedChipError, UnwritableConfigError
 from picpro.FlashData import FlashData
 from picpro.protocol.auto import open_connection
 from picpro.protocol.ChipConfig import ChipConfig
@@ -251,6 +251,18 @@ class PicPro:
                 should_cancel: CancellationCheck | None = None) -> VerificationResult:
         self._check_cancel(should_cancel)
         data = self.inspect_hex(target.chip_name, hex_file, pic_id=pic_id, fuses=fuses)
+        unwritable = data.unwritable_config_words()
+        if unwritable:
+            readonly = data.chip_info.readonly_config
+            requested = ', '.join(
+                f'{readonly[address].label} ({address:#06x}) = {value:#06x}, only {readonly[address].allowed_hex_value:#06x} is accepted'
+                for address, value in unwritable.items()
+            )
+            msg = (
+                f'The HEX file requests configuration words that PicPro cannot write to {data.chip_info.chip_name}: {requested}. '
+                'The chip was not erased. Change these settings in the firmware to the accepted value, or program the chip with another tool.'
+            )
+            raise UnwritableConfigError(msg)
         id_data = data.id_data
         with self._interface(target, data.chip_info, should_cancel) as interface:
             config = self._config(interface, data.chip_info, should_cancel)
@@ -368,11 +380,16 @@ class PicPro:
             '40pin': 'dip40',
         }
 
+        # The CID format cannot express readonly_config, take it from the packaged definitions.
+        packaged = ChipDataReader(files('picpro') / 'data' / 'chip-data.d').chip_entries
+
         for chip_name, chip_entry in chip_info_reader.chip_entries.items():
             chip_name_lower = chip_name.lower()
             file_path = output_dir.joinpath(f'{chip_name_lower}.yml')
             with file_path.open('w', encoding='utf-8') as f:
                 data = chip_entry.to_dict()
+                if chip_name_lower in packaged:
+                    data.update({key: value for key, value in packaged[chip_name_lower].to_dict().items() if key == 'readonly_config'})
                 data['chip_id'] = hex(chip_entry.chip_id)
                 data['core_type'] = chip_entry.core_type.lower()
                 data['chip_name'] = chip_name_lower

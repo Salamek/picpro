@@ -20,9 +20,11 @@ from intelhex import IntelHex
 from serial import SerialException, SerialTimeoutException
 
 from picpro import __version__
+from picpro.bin.picpro import _print_chip_config
 from picpro.ChipDataReader import ChipDataReader
 from picpro.exceptions import InvalidResponseError
 from picpro.FlashData import FlashData
+from picpro.PicPro import PicPro
 from picpro.protocol.ChipConfig import ChipConfig
 from tests.MockedDevice import MockedDevice
 
@@ -593,3 +595,21 @@ def test_dump_all_rejects_binary_before_opening_port(cli: CLI) -> None:
     assert 'requires Intel HEX' in result.stderr
     cli.serial_factory.assert_not_called()
     assert not cli.output.exists()
+
+
+def test_print_chip_config_shows_readonly_words_separately(capsys: pytest.CaptureFixture[str]) -> None:
+    chip = PicPro().get_chip('16f887')
+    config = ChipConfig(chip_id=0x2082, id=b'\x0f' * 4 + b'\xff' * 4, fuses=[0x20e4, 0x3eff, 0x22b0, 0xffff, 0xffff, 0xffff, 0xffff], calibrate=0)
+    _print_chip_config(config, chip)
+    out = capsys.readouterr().out
+    assert 'Oscillator = INTOSCIO' in out
+    editable, readonly = out.split('Read-only configuration')
+    assert 'CONFIG2' not in editable
+    assert 'CONFIG2 (0x2008) = 0x3eff' in readonly
+    assert 'Calibration (0x2009) = 0x22b0' in readonly
+
+
+def test_print_chip_config_without_readonly_words(capsys: pytest.CaptureFixture[str]) -> None:
+    chip = PicPro().get_chip('16f628a')
+    _print_chip_config(ChipConfig(chip_id=0x1060, id=b'\xff' * 8, fuses=[0x3fff] + [0] * 6, calibrate=0), chip)
+    assert 'Read-only' not in capsys.readouterr().out

@@ -43,6 +43,7 @@ class FlashData:
     id_buffer: PaddedBuffer | None
 
     _memory_mapping: MemoryMapping
+    _little_endian: bool
 
     def __init__(self, chip_info: ChipInfoEntry, hex_file: IntelHex, pic_id: str | None = None, fuses: dict | None = None) -> None:
         self.chip_info = chip_info
@@ -226,6 +227,7 @@ class FlashData:
     def process(self) -> None:
         self._validate_memory_sizes()
         is_swap_bytes = self._is_little_endian()
+        self._little_endian = is_swap_bytes
         self._filter_records(little_endian=is_swap_bytes)
 
         if is_swap_bytes:
@@ -241,6 +243,29 @@ class FlashData:
         # check Fuses
         if self.fuses:
             self.chip_info.encode_fuse_data(self.fuses)
+
+    def unwritable_config_words(self) -> dict[int, int]:
+        """Return configuration words in the HEX that PicPro cannot program.
+
+        Only the read-only words of the chip definition that declare an
+        allowed_hex_value are checked. Maps the word address to the value
+        requested by the HEX, when it differs from the allowed one.
+        """
+        mask = (1 << self.chip_info.core_bits) - 1
+        low_at, high_at = (0, 1) if self._little_endian else (1, 0)
+        words: dict[int, int] = {}
+        for address, readonly in sorted(self.chip_info.readonly_config.items()):
+            allowed = readonly.allowed_hex_value
+            if allowed is None:
+                continue
+            low = self.hex_file._buf.get(address * 2 + low_at)  # noqa: SLF001
+            high = self.hex_file._buf.get(address * 2 + high_at)  # noqa: SLF001
+            if low is None and high is None:
+                continue
+            word = (low if low is not None else allowed & 0xff) | ((high if high is not None else allowed >> 8) << 8)
+            if word & mask != allowed:
+                words[address] = word & mask
+        return words
 
     def set_calibration_word(self, calibration_word: bytes | None = None) -> None:
         if not self.chip_info.cal_word:

@@ -34,6 +34,10 @@ class InvalidFirmwareError(ValueError):
     """The firmware data does not fit the selected chip."""
 
 
+class UnwritableConfigError(InvalidFirmwareError):
+    """The HEX requests configuration words the programmer cannot write."""
+
+
 class InvalidPicIdError(ValueError):
     """The PIC ID override has invalid hexadecimal data or the wrong length."""
 

@@ -8,6 +8,15 @@ from picpro.tools import indexwise_and
 
 _T = TypeVar('_T')
 
+@dataclasses.dataclass(frozen=True)
+class ReadonlyConfigWord:
+    """A configuration word that is read back from the chip but never written."""
+
+    label: str
+    readback_slot: int  # index in the programmer's fuse list
+    allowed_hex_value: int | None = None  # the only value a HEX may request; None is not checked
+
+
 @dataclasses.dataclass
 class ChipInfoEntry:
     """A single entry from a chipinfo file, with methods for feeding data to protocol_interface."""
@@ -31,6 +40,8 @@ class ChipInfoEntry:
     icsp_only: bool
     chip_id: int
     fuses: dict
+    # Keyed by word address. Not part of the legacy CID format.
+    readonly_config: dict[int, ReadonlyConfigWord] = dataclasses.field(default_factory=dict)
 
     _core_type_dict: ClassVar[dict[str, int]] = {
         'bit16_a': 1,
@@ -83,7 +94,7 @@ class ChipInfoEntry:
     }
 
     def to_dict(self) -> dict:
-        return {
+        data = {
             'chip_name': self.chip_name,
             'include': self.include,
             'socket_image': self.socket_image,
@@ -104,6 +115,12 @@ class ChipInfoEntry:
             'chip_id': self.chip_id,
             'fuses': self.fuses,
         }
+        if self.readonly_config:
+            data['readonly_config'] = {
+                address: {key: value for key, value in dataclasses.asdict(word).items() if value is not None}
+                for address, word in self.readonly_config.items()
+            }
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> Self:
@@ -134,6 +151,7 @@ class ChipInfoEntry:
             icsp_only=require('icsp_only', bool),
             chip_id=require('chip_id', int),
             fuses=require('fuses', dict),
+            readonly_config={int(address): ReadonlyConfigWord(**word) for address, word in (data.get('readonly_config') or {}).items()},
         )
 
     @functools.cached_property

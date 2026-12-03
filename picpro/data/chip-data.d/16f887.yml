@@ -22,6 +22,17 @@ icsp_only: false
 chip_id: 0x2080
 fuses_blank:
   0: 0x3fff
+# Read back from the chip, never written: the K150 firmware cannot write them.
+# Keys are word addresses. readback_slot is the index in the programmer's fuse
+# list. A HEX that sets a value other than allowed_hex_value is rejected.
+readonly_config:
+  0x2008:
+    label: CONFIG2
+    readback_slot: 1
+    allowed_hex_value: 0x3fff
+  0x2009:
+    label: Calibration
+    readback_slot: 2
 fuses:
   Oscillator:
     LP: {0: 0x3ff8}
