@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import TextIO, cast
 from zipfile import Path as ZipPath
@@ -7,6 +8,7 @@ import pytest
 import yaml
 
 from picpro.ChipDataReader import ChipDataReader
+from picpro.ChipInfoEntry import ChipInfoEntry
 from picpro.ChipInfoReader import ChipInfoReader
 
 _DATA_DIR = Path(__file__).resolve().parents[1] / 'picpro' / 'data'
@@ -176,6 +178,9 @@ def test_packaged_yaml_matches_cid() -> None:
         # YAML uses DIP aliases and null for ICSP-only devices.
         expected.pop('socket_image')
         actual.pop('socket_image')
+        # The CID format cannot express read-only words, only YAML has them.
+        assert 'readonly_config' not in expected, name
+        actual.pop('readonly_config', None)
         assert actual == expected, name
         if chip.icsp_only:
             assert chip.socket_image is None, name
@@ -204,3 +209,15 @@ def test_read_yaml_from_zip_resources(tmp_path: Path) -> None:
         assert chip.fuse_blank == [0x3ffe, 0x3fff]
         assert list(reader.chip_entries) == ['testchip']
         assert reader.chip_entries['testchip'] == chip
+
+
+def test_readonly_config_round_trips() -> None:
+    chip = ChipDataReader(_DATA_DIR / 'chip-data.d').get_chip('16f887')
+    data = chip.to_dict()
+    assert data['readonly_config'] == {
+        0x2008: {'label': 'CONFIG2', 'readback_slot': 1, 'allowed_hex_value': 0x3fff},
+        0x2009: {'label': 'Calibration', 'readback_slot': 2},
+    }
+    assert ChipInfoEntry.from_dict(data) == chip
+    # chip_info prints JSON, which turns the addresses into strings.
+    assert ChipInfoEntry.from_dict(json.loads(json.dumps(data))).readonly_config == chip.readonly_config

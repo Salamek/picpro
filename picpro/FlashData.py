@@ -43,6 +43,7 @@ class FlashData:
     id_buffer: PaddedBuffer | None
 
     _memory_mapping: MemoryMapping
+    _little_endian: bool
 
     def __init__(self, chip_info: ChipInfoEntry, hex_file: IntelHex, pic_id: str | None = None, fuses: dict | None = None) -> None:
         self.chip_info = chip_info
@@ -226,6 +227,7 @@ class FlashData:
     def process(self) -> None:
         self._validate_memory_sizes()
         is_swap_bytes = self._is_little_endian()
+        self._little_endian = is_swap_bytes
         self._filter_records(little_endian=is_swap_bytes)
 
         if is_swap_bytes:
@@ -245,24 +247,24 @@ class FlashData:
     def unwritable_config_words(self) -> dict[int, int]:
         """Return configuration words in the HEX that PicPro cannot program.
 
-        Midrange chips are programmed with the fuse words listed in the chip
-        definition only. Any further configuration word (for example CONFIG2
-        at 0x2008 on the PIC16F887) is not written by the programmer firmware
-        and stays in its erased state, 0x3FFF. Maps the word address to the
-        value requested by the HEX, only when it differs from the erased value.
+        Only the read-only words of the chip definition that declare an
+        allowed_hex_value are checked. Maps the word address to the value
+        requested by the HEX, when it differs from the allowed one.
         """
-        if self.chip_info.core_bits != 14:
-            return {}
-        first = self._memory_mapping.fuse_start + 2 * len(self.chip_info.fuse_blank)
+        mask = (1 << self.chip_info.core_bits) - 1
+        low_at, high_at = (0, 1) if self._little_endian else (1, 0)
         words: dict[int, int] = {}
-        for address in range(first, self._memory_mapping.eeprom.start, 2):
-            low = self.hex_file._buf.get(address)  # noqa: SLF001
-            high = self.hex_file._buf.get(address + 1)  # noqa: SLF001
+        for address, readonly in sorted(self.chip_info.readonly_config.items()):
+            allowed = readonly.allowed_hex_value
+            if allowed is None:
+                continue
+            low = self.hex_file._buf.get(address * 2 + low_at)  # noqa: SLF001
+            high = self.hex_file._buf.get(address * 2 + high_at)  # noqa: SLF001
             if low is None and high is None:
                 continue
-            word = (low if low is not None else 0xff) | ((high if high is not None else 0x3f) << 8)
-            if word & 0x3fff != 0x3fff:
-                words[address // 2] = word & 0x3fff
+            word = (low if low is not None else allowed & 0xff) | ((high if high is not None else allowed >> 8) << 8)
+            if word & mask != allowed:
+                words[address] = word & mask
         return words
 
     def set_calibration_word(self, calibration_word: bytes | None = None) -> None:

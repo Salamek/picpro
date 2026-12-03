@@ -70,9 +70,9 @@ def _print_chip_config(chip_config: ChipConfig, chip_info_entry: ChipInfoEntry) 
         typer.echo(f'    {name} = {value}')
     if chip_info_entry.readonly_config:
         typer.echo('Read-only configuration (not programmed by PicPro):')
-        for index, label in sorted(chip_info_entry.readonly_config.items()):
-            if index < len(chip_config.fuses):
-                typer.echo(f'    {label} = {chip_config.fuses[index]:#06x}')
+        for address, word in sorted(chip_info_entry.readonly_config.items()):
+            if word.readback_slot < len(chip_config.fuses):
+                typer.echo(f'    {word.label} ({address:#06x}) = {chip_config.fuses[word.readback_slot]:#06x}')
 
 
 

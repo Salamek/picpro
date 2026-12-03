@@ -20,12 +20,12 @@ from intelhex import IntelHex
 from serial import SerialException, SerialTimeoutException
 
 from picpro import __version__
+from picpro.bin.picpro import _print_chip_config
 from picpro.ChipDataReader import ChipDataReader
 from picpro.exceptions import InvalidResponseError
 from picpro.FlashData import FlashData
-from picpro.protocol.ChipConfig import ChipConfig
-from picpro.bin.picpro import _print_chip_config
 from picpro.PicPro import PicPro
+from picpro.protocol.ChipConfig import ChipConfig
 from tests.MockedDevice import MockedDevice
 
 _ROOT = Path(__file__).resolve().parents[1]

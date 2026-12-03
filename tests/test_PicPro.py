@@ -388,10 +388,16 @@ def _image_with_config_word(path: Path, byte_address: int, word: int) -> Path:
     return path
 
 
+def _use_16f887_readonly_config(chip: ChipInfoEntry) -> None:
+    data_dir = Path(__file__).resolve().parents[1] / 'picpro' / 'data' / 'chip-data.d'
+    chip.readonly_config = ChipDataReader(data_dir).get_chip('16f887').readonly_config
+
+
 def test_program_rejects_unwritable_config_word_before_erasing(service_fixture: ServiceFixture, tmp_path: Path) -> None:
     f = service_fixture
+    _use_16f887_readonly_config(f.chip)
     image = _image_with_config_word(tmp_path / 'config2.hex', 0x4010, 0x3eff)  # CONFIG2 = 0x3eff
-    with pytest.raises(UnwritableConfigError, match='0x2008 = 0x3eff') as error:
+    with pytest.raises(UnwritableConfigError, match=r'CONFIG2 \(0x2008\) = 0x3eff') as error:
         f.service.program(f.target, image)
     assert 'was not erased' in str(error.value)
     f.factory.assert_not_called()
@@ -401,6 +407,35 @@ def test_program_rejects_unwritable_config_word_before_erasing(service_fixture: 
 
 def test_program_accepts_erased_value_in_unwritable_config_word(service_fixture: ServiceFixture, tmp_path: Path) -> None:
     f = service_fixture
+    _use_16f887_readonly_config(f.chip)
     image = _image_with_config_word(tmp_path / 'config2_default.hex', 0x4010, 0x3fff)
     assert f.service.program(f.target, image).success
     f.interface.erase_chip.assert_called_once()
+
+
+def test_program_accepts_calibration_data_alone(service_fixture: ServiceFixture, tmp_path: Path) -> None:
+    f = service_fixture
+    _use_16f887_readonly_config(f.chip)
+    image = _image_with_config_word(tmp_path / 'calibration.hex', 0x4012, 0x22b0)  # calibration, word 0x2009
+    assert f.service.program(f.target, image).success
+    f.interface.erase_chip.assert_called_once()
+
+
+@pytest.mark.parametrize(('config2', 'rejected'), [(0x3fff, {}), (0x3eff, {0x2008: 0x3eff})])
+def test_unwritable_config_words_in_big_endian_hex(service_fixture: ServiceFixture, tmp_path: Path,
+                                                   config2: int, rejected: dict[int, int]) -> None:
+    f = service_fixture
+    _use_16f887_readonly_config(f.chip)
+    hex_data = IntelHex()
+    hex_data.frombytes(bytes.fromhex('30ff'))  # only valid as a big-endian ROM word
+    hex_data.frombytes(config2.to_bytes(2, 'big'), offset=0x4010)
+    image = tmp_path / 'big_endian.hex'
+    hex_data.write_hex_file(str(image))
+    assert f.service.inspect_hex(f.chip.chip_name, image).unwritable_config_words() == rejected
+
+
+def test_migrated_chip_data_keeps_readonly_config(tmp_path: Path) -> None:
+    data_dir = Path(__file__).resolve().parents[1] / 'picpro' / 'data'
+    PicPro.migrate_chip_data(data_dir / 'chipdata.cid', tmp_path)
+    expected = ChipDataReader(data_dir / 'chip-data.d').get_chip('16f887').readonly_config
+    assert ChipDataReader(tmp_path).get_chip('16f887').readonly_config == expected
